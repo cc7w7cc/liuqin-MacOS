@@ -14,6 +14,11 @@ on:
 permissions:
   contents: read
 
+env:
+  HOMEBREW_NO_AUTO_UPDATE: 1
+  HOMEBREW_NO_INSTALL_CLEANUP: 1
+  HOMEBREW_NO_ENV_HINTS: 1
+
 defaults:
   run:
     shell: bash
@@ -39,21 +44,33 @@ jobs:
           python-version: "3.13"
 
       - name: Install host tools
+        timeout-minutes: 40
         run: |
-          brew install openssl@3 llvm lld mtools dtc nasm glslang bison shaderc spirv-tools p7zip cmake ninja || true
+          set -x
+          brew install bison dtc mtools glslang spirv-tools nasm unifdef || true
+          brew install p7zip || brew install sevenzip || true
           brew install blacktop/tap/ipsw || true
-          brew install unifdef || true
-          for p in /opt/homebrew/opt/bison/bin /opt/homebrew/opt/llvm/bin /opt/homebrew/opt/lld/bin \
-                   /usr/local/opt/bison/bin /usr/local/opt/llvm/bin /usr/local/opt/lld/bin; do
+          # runner ships Homebrew llvm@20 (has ld.lld + llvm-objcopy); do NOT
+          # `brew install llvm` (source build on the Intel image -> hours)
+          for d in "$(brew --prefix llvm@20 2>/dev/null)/bin" \
+                   "$(brew --prefix bison)/bin" \
+                   "$(brew --prefix llvm)/bin" \
+                   "$(brew --prefix lld)/bin"; do
+            [ -d "$d" ] && echo "$d" >> "$GITHUB_PATH"
+          done
+          for p in /opt/homebrew/opt/bison/bin /usr/local/opt/bison/bin; do
             [ -d "$p" ] && echo "$p" >> "$GITHUB_PATH"
           done
           if ! command -v 7z >/dev/null 2>&1; then
-            if command -v 7zz >/dev/null 2>&1; then
-              ln -sf "$(command -v 7zz)" /opt/homebrew/bin/7z 2>/dev/null || sudo ln -sf "$(command -v 7zz)" /usr/local/bin/7z
-            fi
+            for cand in /opt/homebrew/bin/7zz /usr/local/bin/7zz; do
+              [ -x "$cand" ] && ln -sf "$cand" "$(dirname "$cand")/7z"
+            done
           fi
+          ls -l "$(brew --prefix llvm@20 2>/dev/null)/bin/ld.lld" "$(brew --prefix llvm@20 2>/dev/null)/bin/llvm-objcopy" 2>/dev/null || true
+          command -v ld.lld llvm-objcopy 7z 7zz bison glslangValidator spirv-val dtc mcopy ipsw unifdef || true
 
       - name: Install Rust 1.98.0 + rust-src + llvm-tools
+        timeout-minutes: 15
         run: |
           if ! command -v rustup >/dev/null 2>&1; then
             curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
@@ -77,6 +94,7 @@ jobs:
 
       - name: Fetch feeds + IPSW + tree
         working-directory: repo
+        timeout-minutes: 120
         run: |
           source ./env.sh
           cd "$CORE"
@@ -88,12 +106,14 @@ jobs:
 
       - name: Create 14 GiB Data seed
         working-directory: repo
+        timeout-minutes: 60
         run: |
           source ./env.sh
           bash scripts/make-data-seed-mac001.sh
 
       - name: Build all images
         working-directory: repo
+        timeout-minutes: 200
         run: |
           source ./env.sh
           bash scripts/build-all-mac001.sh
