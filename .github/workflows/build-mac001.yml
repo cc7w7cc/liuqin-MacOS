@@ -1,0 +1,113 @@
+name: liuqin macOS 27.3 mac001 (8 GiB)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 360
+    steps:
+      - name: Select newest Xcode 26 SDK
+        run: |
+          XCODE_DIR=$(ls -d /Applications/Xcode_26*.app/Contents/Developer /Applications/Xcode.app/Contents/Developer 2>/dev/null | sort -V | tail -1)
+          echo "DEVELOPER_DIR=$XCODE_DIR" >> "$GITHUB_ENV"
+          echo "Using DEVELOPER_DIR=$XCODE_DIR"
+
+      - uses: actions/checkout@v4
+        with:
+          path: repo
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install host tools
+        run: |
+          brew install openssl@3 llvm lld mtools dtc nasm glslang bison shaderc spirv-tools p7zip cmake ninja || true
+          brew install blacktop/tap/ipsw || true
+          brew install unifdef || true
+          for p in /opt/homebrew/opt/bison/bin /opt/homebrew/opt/llvm/bin /opt/homebrew/opt/lld/bin \
+                   /usr/local/opt/bison/bin /usr/local/opt/llvm/bin /usr/local/opt/lld/bin; do
+            [ -d "$p" ] && echo "$p" >> "$GITHUB_PATH"
+          done
+          if ! command -v 7z >/dev/null 2>&1; then
+            if command -v 7zz >/dev/null 2>&1; then
+              ln -sf "$(command -v 7zz)" /opt/homebrew/bin/7z 2>/dev/null || sudo ln -sf "$(command -v 7zz)" /usr/local/bin/7z
+            fi
+          fi
+
+      - name: Install Rust 1.98.0 + rust-src + llvm-tools
+        run: |
+          if ! command -v rustup >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+            export PATH="$HOME/.cargo/bin:$PATH"
+          fi
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          rustup toolchain install 1.98.0 --profile minimal --component rust-src --component llvm-tools-preview
+          rustup default 1.98.0
+          rustc --version
+
+      - name: Report toolchain
+        working-directory: repo
+        run: |
+          sw_vers
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          python3 --version
+          df -h .
+          source ./env.sh
+          bash scripts/check-deps-mac001.sh || true
+
+      - name: Fetch feeds + IPSW + tree
+        working-directory: repo
+        run: |
+          source ./env.sh
+          cd "$CORE"
+          ./unixnu defconfig liuqin_macos27_defconfig -D ../device
+          ./unixnu fetch
+          ./unixnu ipsw fetch
+          ./unixnu tree
+          df -h "$LIUQIN_MAC"
+
+      - name: Create 14 GiB Data seed
+        working-directory: repo
+        run: |
+          source ./env.sh
+          bash scripts/make-data-seed-mac001.sh
+
+      - name: Build all images
+        working-directory: repo
+        run: |
+          source ./env.sh
+          bash scripts/build-all-mac001.sh
+
+      - name: Upload images
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: liuqin-mac001-images
+          path: |
+            repo/images/*.img
+            repo/images/*.simg
+            repo/releases/*
+          if-no-files-found: warn
+          compression-level: 0
+          retention-days: 7
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: liuqin-mac001-logs
+          path: repo/logs/
+          if-no-files-found: ignore
+          retention-days: 7
