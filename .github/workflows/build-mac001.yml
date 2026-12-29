@@ -44,30 +44,36 @@ jobs:
           python-version: "3.13"
 
       - name: Install host tools
-        timeout-minutes: 40
+        timeout-minutes: 25
         run: |
           set -x
-          brew install bison dtc mtools glslang spirv-tools nasm unifdef || true
-          brew install p7zip || brew install sevenzip || true
-          brew install blacktop/tap/ipsw || true
-          # runner ships Homebrew llvm@20 (has ld.lld + llvm-objcopy); do NOT
-          # `brew install llvm` (source build on the Intel image -> hours)
+          # bottles only: never trigger a source build (cmake took 36 min on the Intel image)
+          brew install bison dtc mtools nasm unifdef p7zip 2>&1 | tail -20 || true
+          mkdir -p "$HOME/.local/bin"
+          # glslangValidator (prebuilt universal release)
+          curl -fsSL -o /tmp/glslang.tgz \
+            https://github.com/KhronosGroup/glslang/releases/download/16.7.0/glslang-16.7.0-macos-universal-release.tar.gz
+          tar xzf /tmp/glslang.tgz -C /tmp
+          G=$(find /tmp -maxdepth 3 -name glslangValidator -type f | head -1)
+          [ -n "$G" ] && cp -f "$G" "$HOME/.local/bin/glslangValidator"
+          # spirv-val: no official macOS release asset; build path does not use it
+          # (only probe-metal-vulkan-host.py does).  left absent on purpose.
+          # ipsw CLI (AEA key + kernelcache helpers)
+          curl -fsSL -o /tmp/ipsw.tgz \
+            https://github.com/blacktop/ipsw/releases/download/v3.1.764/ipsw_3.1.764_macOS_x86_64.tar.gz
+          tar xzf /tmp/ipsw.tgz -C /tmp
+          I=$(find /tmp -maxdepth 2 -name ipsw -type f | head -1)
+          [ -n "$I" ] && cp -f "$I" "$HOME/.local/bin/ipsw"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           for d in "$(brew --prefix llvm@20 2>/dev/null)/bin" \
-                   "$(brew --prefix bison)/bin" \
-                   "$(brew --prefix llvm)/bin" \
-                   "$(brew --prefix lld)/bin"; do
+                   "$(brew --prefix bison 2>/dev/null)/bin" \
+                   /opt/homebrew/opt/bison/bin /usr/local/opt/bison/bin \
+                   /opt/homebrew/opt/llvm@20/bin /usr/local/opt/llvm@20/bin; do
             [ -d "$d" ] && echo "$d" >> "$GITHUB_PATH"
           done
-          for p in /opt/homebrew/opt/bison/bin /usr/local/opt/bison/bin; do
-            [ -d "$p" ] && echo "$p" >> "$GITHUB_PATH"
-          done
-          if ! command -v 7z >/dev/null 2>&1; then
-            for cand in /opt/homebrew/bin/7zz /usr/local/bin/7zz; do
-              [ -x "$cand" ] && ln -sf "$cand" "$(dirname "$cand")/7z"
-            done
-          fi
-          ls -l "$(brew --prefix llvm@20 2>/dev/null)/bin/ld.lld" "$(brew --prefix llvm@20 2>/dev/null)/bin/llvm-objcopy" 2>/dev/null || true
-          command -v ld.lld llvm-objcopy 7z 7zz bison glslangValidator spirv-val dtc mcopy ipsw unifdef || true
+          chmod +x "$HOME/.local/bin/"* 2>/dev/null || true
+          export PATH="$HOME/.local/bin:$PATH"
+          command -v ld.lld llvm-objcopy 7z bison glslangValidator dtc mcopy ipsw unifdef cmake ninja || true
 
       - name: Install Rust 1.98.0 + rust-src + llvm-tools
         timeout-minutes: 15
