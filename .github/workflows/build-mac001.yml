@@ -50,30 +50,32 @@ jobs:
           # bottles only: never trigger a source build (cmake took 36 min on the Intel image)
           brew install bison dtc mtools nasm unifdef p7zip 2>&1 | tail -20 || true
           mkdir -p "$HOME/.local/bin"
-          # glslangValidator (prebuilt universal release)
+          # glslangValidator: prebuilt universal release, real binary is bin/glslang
           curl -fsSL -o /tmp/glslang.tgz \
             https://github.com/KhronosGroup/glslang/releases/download/16.7.0/glslang-16.7.0-macos-universal-release.tar.gz
-          tar xzf /tmp/glslang.tgz -C /tmp
-          G=$(find /tmp -maxdepth 3 -name glslangValidator -type f | head -1)
-          [ -n "$G" ] && cp -f "$G" "$HOME/.local/bin/glslangValidator"
-          # spirv-val: no official macOS release asset; build path does not use it
-          # (only probe-metal-vulkan-host.py does).  left absent on purpose.
-          # ipsw CLI (AEA key + kernelcache helpers)
+          rm -rf /tmp/glslangx && mkdir -p /tmp/glslangx
+          tar xzf /tmp/glslang.tgz -C /tmp/glslangx
+          cp -f /tmp/glslangx/bin/glslang "$HOME/.local/bin/glslang"
+          ln -sf glslang "$HOME/.local/bin/glslangValidator"
+          # ipsw CLI (AEA key + kernelcache helpers): binary is at the archive root
           curl -fsSL -o /tmp/ipsw.tgz \
             https://github.com/blacktop/ipsw/releases/download/v3.1.764/ipsw_3.1.764_macOS_x86_64.tar.gz
-          tar xzf /tmp/ipsw.tgz -C /tmp
-          I=$(find /tmp -maxdepth 2 -name ipsw -type f | head -1)
-          [ -n "$I" ] && cp -f "$I" "$HOME/.local/bin/ipsw"
+          rm -rf /tmp/ipswx && mkdir -p /tmp/ipswx
+          tar xzf /tmp/ipsw.tgz -C /tmp/ipswx
+          cp -f /tmp/ipswx/ipsw "$HOME/.local/bin/ipsw"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          chmod +x "$HOME/.local/bin/glslang" "$HOME/.local/bin/ipsw" 2>/dev/null || true
+          # ld.lld + llvm-objcopy come from the runner bottle llvm@20 / rustup llvm-tools
           for d in "$(brew --prefix llvm@20 2>/dev/null)/bin" \
-                   "$(brew --prefix bison 2>/dev/null)/bin" \
-                   /opt/homebrew/opt/bison/bin /usr/local/opt/bison/bin \
-                   /opt/homebrew/opt/llvm@20/bin /usr/local/opt/llvm@20/bin; do
+                   /usr/local/opt/llvm@20/bin /opt/homebrew/opt/llvm@20/bin \
+                   /usr/local/opt/bison/bin /opt/homebrew/opt/bison/bin; do
             [ -d "$d" ] && echo "$d" >> "$GITHUB_PATH"
           done
-          chmod +x "$HOME/.local/bin/"* 2>/dev/null || true
           export PATH="$HOME/.local/bin:$PATH"
-          command -v ld.lld llvm-objcopy 7z bison glslangValidator dtc mcopy ipsw unifdef cmake ninja || true
+          command -v ipsw glslangValidator 7z bison dtc mcopy cmake ninja || true
+          # fail loudly here if the two hand-installed tools are still missing
+          test -x "$HOME/.local/bin/ipsw"
+          test -x "$HOME/.local/bin/glslangValidator"
 
       - name: Install Rust 1.98.0 + rust-src + llvm-tools
         timeout-minutes: 15
