@@ -22,7 +22,9 @@ parser.add_argument('--configure-only', action='store_true')
 parser.add_argument('--builtin-pack', type=Path, help='Embed an exact-source/profile/GPU-bound own builtin pack; no runtime compiler fallback')
 args = parser.parse_args()
 SOURCE = Path(os.environ.get('MESA_SOURCE') or (ROOT / '.cache/mesa-work'))
-OUT = ROOT / {'host': 'build/mesa-tu', 'ios': 'build/mesa-tu-ios', 'ios27': 'build/mesa-tu-ios27', 'macos27': 'build/mesa-tu-macos27'}[args.target]
+OUT = Path(os.environ.get('MESA_OUT') or
+           (ROOT / {'host': 'build/mesa-tu', 'ios': 'build/mesa-tu-ios',
+                    'ios27': 'build/mesa-tu-ios27', 'macos27': 'build/mesa-tu-macos27'}[args.target]))
 LOGS = ROOT / '.cache'
 
 
