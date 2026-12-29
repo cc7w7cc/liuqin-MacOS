@@ -109,6 +109,14 @@ jobs:
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
           rustup toolchain install 1.98.0 --profile minimal --component rust-src --component llvm-tools-preview
           rustup default 1.98.0
+          # build-native-metal-plugin.py runs `cargo +1.98.0 ...`, which only works when
+          # cargo is a rustup shim.  The image ships Homebrew cargo at /usr/local/bin,
+          # so put rustup shims first (the script's first candidate is $HOME/.cargo/bin).
+          RUSTUP_BIN="$(command -v rustup)"
+          mkdir -p "$HOME/.cargo/bin"
+          ln -sf "$RUSTUP_BIN" "$HOME/.cargo/bin/rustup"
+          for t in cargo rustc rustdoc rustfmt; do ln -sf "$RUSTUP_BIN" "$HOME/.cargo/bin/$t"; done
+          "$HOME/.cargo/bin/cargo" +1.98.0 --version
           rustc --version
 
       - name: Report toolchain
