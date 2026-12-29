@@ -144,6 +144,10 @@ jobs:
       - name: Build all images
         working-directory: repo
         timeout-minutes: 200
+        env:
+          # Wi-Fi stack needs migration/build/{Ath12kWifi19,wpa_supplicant-2.12.tar.gz,
+          # mac001-wcn, vendor-qca6490} from docs/mac001-wifi.md; build the rest first.
+          LIUQIN_NO_WIFI: "1"
         run: |
           source ./env.sh
           bash scripts/build-all-mac001.sh
@@ -166,6 +170,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: liuqin-mac001-logs
-          path: repo/logs/
+          path: |
+            repo/logs/
+            repo/core/UniXNU/out/liuqin/macos-27.3-26C5035r/liuqin_macos27/logs/
           if-no-files-found: ignore
           retention-days: 7
