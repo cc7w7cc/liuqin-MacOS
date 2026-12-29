@@ -398,7 +398,10 @@ def ensure_mesa_compiler_archives(mesa_arm64e: Path, mesa_src: Path, target: str
                 for patch in pins['patches']:
                     run(['git', '-C', mesa_src, 'apply', ROOT / patch])
             validate_recorded_patches(ROOT, mesa_src, pins)
-        run([sys.executable, ROOT / 'scripts/build-turnip-darwin.py', '--target', target, '--configure-only'])
+        turnip_env = dict(os.environ)
+        turnip_env['MESA_SOURCE'] = str(mesa_src)
+        subprocess.run([sys.executable, ROOT / 'scripts/build-turnip-darwin.py',
+                        '--target', target, '--configure-only'], env=turnip_env, check=True)
 
     ninja_env = clean_compiler_env()
     ninja_env['PATH'] = f"{ROOT / '.cache/mesa-tools/bin'}:{venv / 'bin'}:{ninja_env.get('PATH', '')}"
