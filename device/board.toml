@@ -11,15 +11,15 @@ kit = "sheng"
 
 [userdata]
 # mac001 HFS test: the macOS SHNGROOT windows and the persistent Data overlay live in the existing
-# GPT partition named "hfs" (32 GiB). Android's "userdata" partition is never addressed: kernel
-# boot argument ufsroot=hfs selects this partition, and no image here targets userdata.
+# GPT partition named "iPadOS" (sda37, 50 GiB). Android's "userdata" partition is never addressed: kernel
+# boot argument ufsroot=iPadOS selects this partition, and no image here targets userdata.
 # Measured from the iPadOS SHNGROOT transport log:
 #   GPT partition "hfs": LUN 0 LBA 53343227..61731834 = 8,388,608 x 4096 bytes (32 GiB)
 # [userdata] keeps its generic name because the OS profile merges [userdata] windows into this table;
 # `partition` is the GPT partition name written into the flash command and report.
-partition = "hfs"
-first_lba = 53343227
-last_lba = 61731834
+partition = "iPadOS"
+first_lba = 16127488
+last_lba = 29234687
 lba_bytes = 4096
 
 [components]
@@ -199,7 +199,7 @@ kernel_args = [
   "use_contiguous_hint=0",
   "native-source-storage=1",
   "native-ufs-root=1",
-  "ufsroot=hfs",
+  "ufsroot=iPadOS",
   "data-persist=2",
   "offline-mobile-graphics-load=1",
   "offline-mobile-graphics-client=1",
