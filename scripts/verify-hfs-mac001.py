@@ -12,7 +12,7 @@ OUT = CORE / 'out/liuqin/macos-27.3-26C5035r/liuqin_macos27'
 sys.path.insert(0, str(HERE / 'shim-tools'))
 import adt  # noqa: E402
 
-HFS_FIRST, HFS_LAST, LBA = 53343227, 61731834, 4096
+HFS_FIRST, HFS_LAST, LBA = 16127488, 29234687, 4096
 RESERVE_BLOCKS = 1024 * 256            # 1 GiB default log reserve, even with log=0
 DISK_BYTES = 14 * 1024**3              # 14 GiB Data seed
 PAGES = DISK_BYTES // 4096
@@ -23,10 +23,10 @@ STORE_BLOCKS = 1 + BITMAP_BLOCKS + PAGES
 def check_root():
     report = json.loads((OUT / 'userdata/userdata-root.json').read_text())
     raw = OUT / 'userdata/userdata-root.img'
-    assert report['partition'] == 'hfs', report.get('partition')
+    assert report['partition'] == 'iPadOS', report.get('partition')
     assert report['partition_bytes'] == (HFS_LAST - HFS_FIRST + 1) * LBA
     command = report['flash_command'].split()
-    assert command[:3] == ['fastboot', 'flash', 'hfs']
+    assert command[:3] == ['fastboot', 'flash', 'iPadOS']
     assert raw.stat().st_size == report['image_bytes'] <= report['partition_bytes']
     with raw.open('rb') as handle:
         header = handle.read(4096)
@@ -72,7 +72,7 @@ def check_boot(name, expect_reset):
     args = set(cmdline.split())
     assert '-v' not in args and 'vc-text=1' not in args
     assert {a for a in args if a.startswith('touch-fw=')} == {'touch-fw=0'}
-    assert 'ufsroot=hfs' in args and 'data-persist=2' in args
+    assert 'ufsroot=iPadOS' in args and 'data-persist=2' in args
     assert 'log=1' in args and 'ethernet=1' in args
     assert ('data-reset=1' in args) == expect_reset
     assert 'data-reset=2' not in args
@@ -114,7 +114,7 @@ def check_boot(name, expect_reset):
     print(f'{name}: owned={mem_size >> 20} MiB end={phys_base + mem_size:#x} touch=CSOT')
     print(f'{name}: OK payload={rsize} kernel={ksize} cmdline={len(cmdline)} '
           f'virt_base={virt_base:#x} phys_base={phys_base:#x} '
-          f'ufsroot=hfs data-persist=2 data-reset={expect_reset} pa={pa(boot_args_va):#x}')
+          f'ufsroot=iPadOS data-persist=2 data-reset={expect_reset} pa={pa(boot_args_va):#x}')
 
 
 if __name__ == '__main__':
