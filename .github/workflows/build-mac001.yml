@@ -76,6 +76,15 @@ jobs:
           # fail loudly here if the two hand-installed tools are still missing
           test -x "$HOME/.local/bin/ipsw"
           test -x "$HOME/.local/bin/glslangValidator"
+          # env.sh REWRITES PATH and does not include ~/.local/bin or the keg-only
+          # llvm@20; it honours LIUQIN_EXTRA_BIN for exactly that.  Export both.
+          LLVM20="$(brew --prefix llvm@20 2>/dev/null || true)"
+          EXTRA="$HOME/.local/bin${LLVM20:+:$LLVM20/bin}"
+          echo "LIUQIN_EXTRA_BIN=$EXTRA" >> "$GITHUB_ENV"
+          if [ -x "$LLVM20/bin/ld.lld" ]; then
+            echo "LLD=$LLVM20/bin/ld.lld" >> "$GITHUB_ENV"
+          fi
+          echo "EXTRA=$EXTRA"
 
       - name: Install Rust 1.98.0 + rust-src + llvm-tools
         timeout-minutes: 15
