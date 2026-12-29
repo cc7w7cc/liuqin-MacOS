@@ -400,6 +400,7 @@ def ensure_mesa_compiler_archives(mesa_arm64e: Path, mesa_src: Path, target: str
             validate_recorded_patches(ROOT, mesa_src, pins)
         turnip_env = dict(os.environ)
         turnip_env['MESA_SOURCE'] = str(mesa_src)
+        turnip_env['MESA_OUT'] = str(mesa_arm64e)
         subprocess.run([sys.executable, ROOT / 'scripts/build-turnip-darwin.py',
                         '--target', target, '--configure-only'], env=turnip_env, check=True)
 
