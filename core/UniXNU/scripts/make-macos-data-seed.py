@@ -347,8 +347,8 @@ def build(parser, args, os_mount):
         parser.error(f'no {TEMPLATE} in the system volume')
     if args.output.exists():
         parser.error('refuse to overwrite an existing installation seed')
-    if args.gib != 2 or not args.auto_login or not args.skip_setup:
-        parser.error('expected a 2 GiB disposable test desktop')
+    if not 3 <= args.gib <= 1024:
+        parser.error('--gib must be in 3..1024')
     owner = os.environ.get('SUDO_UID'), os.environ.get('SUDO_GID')
     prepare_output_directory(args.output.parent, owner)
     with tempfile.TemporaryDirectory(prefix='new-macos-data-', dir=args.output.parent) as td:
@@ -375,7 +375,7 @@ def build(parser, args, os_mount):
             if args.auto_login:
                 add_auto_login(scratch, *args.user.split(':', 1))
             remove_volume_logs(scratch)
-            with new_volume(raw, '2g') as mount:
+            with new_volume(raw, '512m') as mount:
                 subprocess.run(['ditto', scratch, mount], check=True)
                 remove_volume_logs(mount)
         (work / 'scratch.cdr').unlink()
@@ -384,9 +384,10 @@ def build(parser, args, os_mount):
         if args.volume_uuid:
             set_volume_uuid(raw, args.volume_uuid)
         candidate = work / 'data.dbr'
-        if raw.stat().st_size != 2 * 1024**3:
-            parser.error('unexpected RAM volume size')
-        packed_ramdisk.pack(raw, candidate)
+        base = work / 'base.dbr'
+        packed_ramdisk.pack(raw, base)
+        subprocess.run([sys.executable, ROOT / 'scripts/seed-data-grow.py', '--gib', str(args.gib), base, candidate],
+                       check=True)
         if owner[0] and owner[1]:
             os.chown(candidate, int(owner[0]), int(owner[1]))
         candidate.replace(args.output)
