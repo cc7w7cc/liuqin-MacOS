@@ -11,11 +11,16 @@ core = root / 'core/UniXNU'
 scripts = core / 'scripts'
 runtime = core / 'out/liuqin/macos-27.3-26C5035r/liuqin_macos27/runtime'
 import plistlib
-wifi = sys.argv[1:] == ['--wireless']
-with_bt = wifi or sys.argv[1:] == ['--bluetooth']
+wifi_arg = sys.argv[1:] == ['--wireless']
+with_bt = wifi_arg or sys.argv[1:] == ['--bluetooth']
 if sys.argv[1:] and not with_bt:
     raise SystemExit('usage: native-runtime-mac001.py [--bluetooth|--wireless]')
-out = root / 'migration/build' / ('runtime-wifi' if wifi else 'runtime-bt' if with_bt else 'runtime')
+# LIUQIN_NO_WIFI: the wpa_supplicant / WCN6855 firmware staged under
+# migration/build/mac001-wcn come from the external AiX12kWifi + wpa_supplicant
+# inputs (docs/mac001-wifi.md).  Keep the Bluetooth addon (built here) but skip
+# the Wi-Fi entries.
+wifi = wifi_arg and not os.environ.get('LIUQIN_NO_WIFI')
+out = root / 'migration/build' / ('runtime-wifi' if wifi_arg else 'runtime-bt' if with_bt else 'runtime')
 out.mkdir(parents=True, exist_ok=True)
 plugin = root / 'migration/build/native-metal-plugin-macos27'
 request = json.loads((runtime / 'request.json').read_text())
