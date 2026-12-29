@@ -79,6 +79,19 @@ jobs:
           # env.sh REWRITES PATH and does not include ~/.local/bin or the keg-only
           # llvm@20; it honours LIUQIN_EXTRA_BIN for exactly that.  Export both.
           LLVM20="$(brew --prefix llvm@20 2>/dev/null || true)"
+          # build-adreno740-accelerator.py (and build-gop-legacy-display-27.py) do
+          # `brew --prefix llvm` + /bin/llvm-objcopy, but the Intel image only ships
+          # llvm@20 (no plain llvm bottle -> a source build we cannot afford).
+          # Make the expected keg path resolve to llvm@20.
+          if [ -n "$LLVM20" ] && [ -d "$LLVM20/bin" ]; then
+            for link in /usr/local/opt/llvm /opt/homebrew/opt/llvm; do
+              if [ ! -e "$link" ]; then
+                sudo ln -s "$LLVM20" "$link" 2>/dev/null || ln -s "$LLVM20" "$link" 2>/dev/null || true
+              fi
+            done
+            echo "brew --prefix llvm -> $(brew --prefix llvm 2>/dev/null || echo none)"
+            ls -l "$(brew --prefix llvm 2>/dev/null)/bin/llvm-objcopy" 2>/dev/null || true
+          fi
           EXTRA="$HOME/.local/bin${LLVM20:+:$LLVM20/bin}"
           echo "LIUQIN_EXTRA_BIN=$EXTRA" >> "$GITHUB_ENV"
           if [ -x "$LLVM20/bin/ld.lld" ]; then
