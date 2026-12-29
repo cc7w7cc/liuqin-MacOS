@@ -1,0 +1,3 @@
+#!/bin/sh
+REAL="${UNIXNU_REAL_RUSTC:-/usr/local/bin/rustc}"
+exec rustup run 1.98.0 "$REAL" "$@"
