@@ -1024,7 +1024,10 @@ if aes_abi_path.is_file() and aes_src.is_file():
 wifi_build = ROOT / 'build/liuqin-wifi'
 wifi_shared = Path(os.environ.get('LIUQIN_ATH12K_SHARED') or '')
 wifi_linked = wifi_build / 'LiuqinAth11k-linked.o'
-if MACOS:
+if MACOS and not os.environ.get('LIUQIN_NO_WIFI'):
+    # Wi-Fi needs external inputs under migration/build (Ath12kWifi19, wpa_supplicant
+    # 2.12, WCN6855 firmware; see docs/mac001-wifi.md).  LIUQIN_NO_WIFI=1 builds the
+    # kernel without that stack so the rest of the image can be brought up first.
     wireless = DEVICE / 'drivers/LiuqinWireless'
     deps = DEVICE.parent / 'migration/build'
     flags = ('-Os','-I',str(deps / 'Ath12kWifi19/include'),'-I',str(KITS))
