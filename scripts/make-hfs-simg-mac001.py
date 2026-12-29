@@ -78,8 +78,8 @@ def main():
     if not raw.is_file() or not report_path.is_file():
         raise SystemExit(f'missing raw image or report: {raw} {report_path}')
     report = json.loads(report_path.read_text())
-    if report.get('partition') != 'hfs':
-        raise SystemExit(f'refusing: report targets {report.get("partition")!r}, not "hfs"')
+    if report.get('partition') != 'iPadOS':
+        raise SystemExit(f'refusing: report targets {report.get("partition")!r}, not "iPadOS"')
     size = raw.stat().st_size
     if size != report.get('image_bytes') or size % BLOCK:
         raise SystemExit('raw image size differs from the report or is not 4 KiB aligned')
@@ -140,7 +140,7 @@ def main():
         'raw_chunks': writer.raw_chunks,
         'dont_care_chunks': writer.dontcare_chunks,
         'raw_payload_bytes': writer.raw_payload,
-        'target_partition': 'hfs',
+        'target_partition': 'iPadOS',
         'partition_bytes': report['partition_bytes'],
         'image_verification': 'sparse chunks generated from the verified raw image; no readback',
     }
