@@ -21,6 +21,8 @@ ctx = Context(parser().parse_args(['build', 'payload', '-D', '../device']))
 print(Ipsw(ctx).disk_image('OS'))
 PY
 )
+# unixnu's ipsw progress logs also land on stdout; only the last line is the path.
+DISK=$(printf '%s\n' "$DISK" | tail -1)
 echo "OS image: $DISK"
 echo "UUID: $UUID"
 mkdir -p "$(dirname "$SEED")"
