@@ -122,6 +122,21 @@ jobs:
           UNIXNU_REAL_CARGO="$REAL_CARGO" UNIXNU_REAL_RUSTC="$REAL_RUSTC" \
             "$HOME/.cargo/bin/cargo" +1.98.0 --version
 
+      - name: Set up the ELF linker (rust-lld when Homebrew has none)
+        run: |
+          if [ -n "${LLD:-}" ] && [ -x "$LLD" ]; then
+            echo "LLD already set: $LLD"; exit 0
+          fi
+          # llvm@20 has no ld.lld and Homebrew has no x86_64 macOS bottle for
+          # lld/llvm.  Rust's rust-lld (LLD, gnu flavor) links the aarch64 shim.
+          RUST_LLD="$(find "$HOME/.rustup" -name rust-lld -type f 2>/dev/null | head -1)"
+          if [ -z "$RUST_LLD" ]; then echo "no rust-lld found" >&2; exit 1; fi
+          mkdir -p "$HOME/.local/bin"
+          printf '#!/bin/sh\nexec "%s" -flavor gnu "$@"\n' "$RUST_LLD" > "$HOME/.local/bin/ld.lld"
+          chmod +x "$HOME/.local/bin/ld.lld"
+          "$HOME/.local/bin/ld.lld" --version | head -1 || true
+          echo "LLD=$HOME/.local/bin/ld.lld" >> "$GITHUB_ENV"
+
       - name: Report toolchain
         working-directory: repo
         run: |
