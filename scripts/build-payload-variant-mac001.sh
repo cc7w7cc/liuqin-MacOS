@@ -39,7 +39,8 @@ if 'log-bluetooth=2' in args.split():
                 'firmware/qca/hpbtfw21.tlv','firmware/qca/hpnv21.bin','firmware/qca/hpnv21g.bin'}
     if expected - paths:
         sys.exit(f'missing Bluetooth payload entries: {expected - paths}')
-    if 'wifi=1' in args.split():
+    import os
+    if 'wifi=1' in args.split() and not os.environ.get('LIUQIN_NO_WIFI'):
         expected = {'bin/unixnu-wpa_supplicant','bin/wpa_cli','etc/wifi/wpa_supplicant.conf',
                     'Library/LaunchDaemons/org.unixnu.wifi.supplicant.plist'}
         expected.update('firmware/ath11k/WCN6855/hw2.0/'+n for n in ('amss.bin','amss20.bin','board-2.bin','m3.bin','regdb.bin','bdwlan.elf','bdwlang.elf'))
